@@ -17,6 +17,7 @@ namespace RedCliffMystery.Investigation
         public RectTransform choices;
         public Font font;
         float choiceHeight;
+        RectTransform evidencePair;
         UnityEngine.UI.ScrollRect bodyScroll;
         RectTransform bodyScrollRoot;
         string modalHint = "";
@@ -155,6 +156,8 @@ namespace RedCliffMystery.Investigation
         public void ShowModal(string category, string heading, string content, string hint)
         {
             prompt.text = "";
+            if (evidencePair != null) evidencePair.gameObject.SetActive(false);
+            if (bodyScrollRoot != null) bodyScrollRoot.gameObject.SetActive(true);
             crosshair.SetActive(false);
             modal.SetActive(true);
             modalCategory = category;
@@ -183,8 +186,37 @@ namespace RedCliffMystery.Investigation
         void LateUpdate()
         {
             if (bodyScroll == null || !modal.activeInHierarchy) return;
-            bool overflow = body.preferredHeight > bodyScroll.viewport.rect.height + 1;
+            bool overflow = bodyScrollRoot.gameObject.activeInHierarchy && body.preferredHeight > bodyScroll.viewport.rect.height + 1;
             footer.text = overflow ? "휠로 본문 스크롤  ·  " + modalHint : modalHint;
+        }
+
+        public void ShowEvidencePair(string left, string right)
+        {
+            if (evidencePair == null)
+            {
+                var panel = new GameObject("ReasoningEvidencePair", typeof(RectTransform), typeof(UnityEngine.UI.HorizontalLayoutGroup));
+                panel.transform.SetParent(modalPanel, false);
+                evidencePair = panel.GetComponent<RectTransform>();
+                var layout = panel.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+                layout.spacing = 20; layout.childControlWidth = true; layout.childControlHeight = true;
+                layout.childForceExpandWidth = true; layout.childForceExpandHeight = true;
+                foreach (string name in new[] { "Reply", "Submission" })
+                {
+                    var card = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.LayoutElement));
+                    card.transform.SetParent(panel.transform, false);
+                    card.GetComponent<UnityEngine.UI.Image>().color = new Color(.12f,.17f,.18f);
+                    card.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+                    card.GetComponent<UnityEngine.UI.LayoutElement>().preferredWidth = 1;
+                    var label = CreateLabel(card.transform, "Excerpt", "", 22, 12, LabelColor);
+                    label.alignment = TextAnchor.UpperLeft;
+                    label.verticalOverflow = VerticalWrapMode.Overflow;
+                }
+            }
+            evidencePair.anchorMin = bodyScrollRoot.anchorMin; evidencePair.anchorMax = bodyScrollRoot.anchorMax;
+            evidencePair.offsetMin = bodyScrollRoot.offsetMin; evidencePair.offsetMax = bodyScrollRoot.offsetMax;
+            var labels = evidencePair.GetComponentsInChildren<UnityEngine.UI.Text>(true);
+            labels[0].text = left; labels[1].text = right;
+            bodyScrollRoot.gameObject.SetActive(false); evidencePair.gameObject.SetActive(true);
         }
 
         public void AddChoice(string label, UnityAction action, bool interactable = true)
@@ -201,6 +233,7 @@ namespace RedCliffMystery.Investigation
             colors.highlightedColor = new Color(1f, .84f, .53f);
             colors.pressedColor = new Color(.72f, .62f, .42f);
             button.colors = colors;
+            FocusChoiceIfNeeded(button);
             // Logged before the action runs so the click is recorded against the screen it was made on.
             button.onClick.AddListener(() => PlaytestObserver.Click(label, button.interactable));
             if (action != null) button.onClick.AddListener(action);
@@ -221,6 +254,13 @@ namespace RedCliffMystery.Investigation
             AddPairButton(row.transform, labelB, actionB);
         }
 
+        static void FocusChoiceIfNeeded(UnityEngine.UI.Button button)
+        {
+            var system = UnityEngine.EventSystems.EventSystem.current;
+            if (system != null && (system.currentSelectedGameObject == null || !system.currentSelectedGameObject.activeInHierarchy))
+                system.SetSelectedGameObject(button.gameObject);
+        }
+
         void AddPairButton(Transform parent, string label, UnityAction action)
         {
             var go = new GameObject(label, typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
@@ -231,6 +271,7 @@ namespace RedCliffMystery.Investigation
             colors.highlightedColor = new Color(1f, .84f, .53f);
             colors.pressedColor = new Color(.72f, .62f, .42f);
             button.colors = colors;
+            FocusChoiceIfNeeded(button);
             button.onClick.AddListener(() => PlaytestObserver.Click(label, button.interactable));
             if (action != null) button.onClick.AddListener(action);
             CreateLabel(go.transform, "Label", label, 23, 0, LabelColor);
@@ -277,8 +318,15 @@ namespace RedCliffMystery.Investigation
             input.customCaretColor = true;
             input.caretColor = new Color(1f,.85f,.5f);
             input.textComponent = CreateLabel(go.transform, "Name", "", 25, 6, LabelColor);
-            input.placeholder = CreateLabel(go.transform, "Placeholder", "이름 입력 (기본: 이름 없는 참모)", 25, 6, MutedLabelColor);
-            AddChoice("이 이름으로 시작", () => submit(input.text));
+            input.placeholder = CreateLabel(go.transform, "Placeholder", "이름 입력 후 Enter", 25, 6, MutedLabelColor);
+            bool submitted = false;
+            input.onSubmit.AddListener(value => {
+                if (submitted || input.wasCanceled || !go.activeInHierarchy) return;
+                if (string.IsNullOrWhiteSpace(value)) { input.ActivateInputField(); return; }
+                submitted = true;
+                submit(value.Trim());
+            });
+            SetFooterHint("이름 입력 후 Enter · 최대 16자");
             input.ActivateInputField();
         }
 

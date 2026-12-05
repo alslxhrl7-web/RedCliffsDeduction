@@ -3,8 +3,7 @@ using System.IO;
 
 namespace RedCliffMystery.Investigation
 {
-    // AccessRecord is a decoy: available once dispatch is known, but it proves neither alteration nor intent.
-    // The true ending requires exactly the six evidence proofs (63); including the decoy breaks it.
+    // Access is background context, not proof of alteration or intent.
     [Flags] public enum OrderReportProof { None = 0, Difference = 1, Original = 2, Submission = 4, Intent = 8, Impact = 16, Concealment = 32, AccessRecord = 64 }
     public enum OrderReportEnding { Bad, Normal, True }
     [Serializable]
@@ -33,16 +32,18 @@ namespace RedCliffMystery.Investigation
                 || (proofs & ~(int)Available(state)) != 0)
                 throw new InvalidDataException("최종 보고에 확보하지 않은 근거나 잘못된 선택이 있습니다.");
         }
-        // All six evidence proofs submitted and nothing else (the decoy excluded).
-        public bool EvidenceComplete => proofs == EvidenceSetMask;
-        public bool RestoresDeployment => action == 1 && Has(OrderReportProof.Original | OrderReportProof.Impact);
+        public bool EvidenceComplete => (proofs & EvidenceSetMask) == EvidenceSetMask;
+        public string DraftIssue => action == 0 ? "시행 조치를 아직 선택하지 않았다."
+            : action == 3 && Has(OrderReportProof.Difference | OrderReportProof.Original)
+                ? "보고한 원명령은 강 입구 유지인데, 요청은 회수본대로 철수다. 근거와 조치가 서로 어긋난다." : null;
+        public bool RestoresDeployment => action == 1 && Has(OrderReportProof.Difference | OrderReportProof.Original | OrderReportProof.Impact);
         public bool HoldsOrder => (action == 1 || action == 2) && Has(OrderReportProof.Difference | OrderReportProof.Original);
         public OrderReportEnding Resolve(OrderInvestigationState state)
         {
             Validate(state);
             // Only explicitly submitted proof counts. Old interim-report flags never count.
             if (suspect >= 2 || (suspect == 1 && !Has(OrderReportProof.Submission | OrderReportProof.Intent))) return OrderReportEnding.Bad;
-            bool alteration = Has(OrderReportProof.Difference | OrderReportProof.Original) || Has(OrderReportProof.Submission | OrderReportProof.Intent);
+            bool alteration = Has(OrderReportProof.Difference | OrderReportProof.Original) || Has(OrderReportProof.Submission);
             if (!alteration) return OrderReportEnding.Bad;
             return suspect == 1 && EvidenceComplete && HoldsOrder && RestoresDeployment ? OrderReportEnding.True : OrderReportEnding.Normal;
         }

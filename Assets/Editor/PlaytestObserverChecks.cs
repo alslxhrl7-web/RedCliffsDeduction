@@ -31,18 +31,20 @@ public static partial class OrderChapterChecks
                     S.ShowJournal();
                     int saved = S.OrderState.followUp;
                     S.OrderState.followUp &= ~(int)(OrderFollowUpFact.Knowing | OrderFollowUpFact.Sequence | OrderFollowUpFact.Reported);
-                    S.ShowOrderReplyOrder(); Click(InvestigationSession.JudgeKnowingByDispatch); Click("다시 판단");
-                    Click(InvestigationSession.JudgeMisreadReply);
+                    S.ShowOrderReplyOrder();
+                    ChooseReply(1, 1);
+                    Click(InvestigationSession.ReplyCheck); Click("다시 판단");
+                    Click(InvestigationSession.ReplyAfter); Click(InvestigationSession.ReplyCheck);
                     S.OrderState.followUp = saved;
                     Require(PlaytestObserver.Recorder.BruteForceRetries == 1 && PlaytestObserver.Recorder.PauseNoAction == 1, "Retry or pause not counted");
-                    RunFinalOutcome(1, 63 | 64, 1, "NORMAL END");
+                    RunFinalOutcome(1, 63 | 64, 1, "TRUE END");
                     PlaytestObserver.End();
                     string events = File.ReadAllText(Path.Combine(folder, PlaytestObserver.EventsFileName));
                     string report = File.ReadAllText(Path.Combine(folder, PlaytestObserver.ReportFileName));
                     Require(!events.Contains(secret) && !report.Contains(secret), "Player name written to playtest log");
                     Require(events.Contains(PlaytestRecorder.NamePlaceholder), "Name placeholder missing");
                     Require(events.Contains(",click,") && events.Contains(",judgment,") && events.Contains(",report_submit,"), "Playtest events missing");
-                    Require(report.Contains("| 3번 |") && report.Contains("미끼 근거 포함: 예") && report.Contains("엔딩: NORMAL"), "Playtest report incomplete");
+                    Require(report.Contains("| 3번 |") && report.Contains("배경 자료 포함: 예") && report.Contains("엔딩: TRUE"), "Playtest report incomplete");
                     Require(!events.Contains(new string('가', 80)), "Screen body text written to playtest log");
                 }
                 finally

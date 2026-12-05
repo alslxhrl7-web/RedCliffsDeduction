@@ -8,9 +8,9 @@ namespace RedCliffMystery.Investigation
         public const string RewriteAssignment = "재작성 의뢰 · 제17호\n담당: 군령 정서·인계 연락관 한진\n끝부분 목간이 갈라져 취급이 어렵다. 본문 내용은 그대로 옮겨 적고 기존 묶음은 완료 시 반환할 것.\n반환 위치: 문서고 발급 탁자 옆. 내용 변경은 별도 승인 사항이다.";
         public const string ReturnedOriginal = "반환된 출고용 원래 본문 · 제17호\n강 입구 감시선 부대 앞으로\n감시선을 강 입구에 유지하고 현지에서 배치 완료를 보고할 것.\n끝부분 손상과 묶음 표시가 작업 의뢰에 기록된 내용과 맞는다. 이것만으로 진본이라고 단정하지 않고 보관 부본과 대조한다.";
         public const string RewriteIntake = "발급 담당의 반납 접수 목록\n앞 항목: 제17호 변경 문의 회신 전달 완료.\n다음 항목: 한진에게서 기존 묶음과 재작성 완성물을 받음. 완성물의 핵심 지시 — 감시선 본진 철수.\n접수 뒤 출고 담당에게 같은 묶음을 넘겼다. 접수는 내용 변경의 승인을 뜻하지 않는다.";
-        public const string OutgoingRecord = "출고 담당 인계 기록 · 제17호\n한진이 제출한 완성물을 받아 전달자에게 인계. 지시: 감시선 본진 철수.\n발급 접수 목록을 베끼지 않고 실제 넘긴 묶음을 보고 기록했다. 번호·대상 부대·묶음 표시가 회수본과 일치한다.\n전달자 수령 전부터 본문에 철수 지시가 있었다는 자료다.";
+        public const string OutgoingRecord = "출고 담당 인계 기록 · 제17호\n한진이 제출한 완성물을 받아 전달자에게 인계. 지시: 감시선 본진 철수.\n발급 접수 목록을 베끼지 않고 실제 넘긴 묶음을 보고 기록했다. 번호·대상 부대·묶음 표시가 회수본과 일치한다.\n인계 대상: 문서 전달자.";
         public const string RejectionReply = "승인 측 보관 회신 · 제17호 변경 문의\n문의자: 한진. 감시선을 본진으로 철수시키는가?\n회신: 강 입구 유지를 바꾸지 않는다. 내용 보존 재작성만 진행하라.\n회신 식별: 제17호 변경 문의 답신. 이 발송 기록만으로 한진에게 도착했다고 단정하지 않는다.";
-        public const string ReplyDelivery = "제17호 변경 문의 답신 · 전달 및 수령 기록\n발급 담당이 회신 원문을 한진에게 건네고 수령 표시를 받음.\n뒤이은 접수 항목에 한진의 재작성 완성물 반납이 있다. 반납물의 핵심 지시는 본진 철수.\n승인 측 회신의 번호·문의 내용과 맞는다. 발송이 아니라 실제 수령의 순서다.";
+        public const string ReplyDelivery = "제17호 변경 문의 답신 · 전달 및 수령 기록\n발급 담당이 회신 원문을 한진에게 건네고 수령 표시를 받음.\n뒤이은 접수 항목에 한진의 재작성 완성물 반납이 있다. 반납물의 핵심 지시는 본진 철수.\n승인 측 회신의 번호·문의 내용과 맞는다. 수령 표시와 접수 항목은 같은 제17호 처리 기록에 남아 있다.";
         public const string ReplyWitness = "발급 담당의 대면 확인\n“강 입구 유지를 바꾸지 말라는 답신을 한진에게 직접 건넸습니다. 수령 표시를 받은 뒤 그가 완성물을 반납했습니다.”\n승인 측 보관 회신과 출고 인계 순서가 이 설명과 맞는다. 반납 접수와 같은 담당자의 설명이므로 독립 증언 두 개로 세지 않는다.";
 
         bool HasFollowUp(OrderFollowUpFact value) => OrderState.HasFollowUp(value);
@@ -71,7 +71,7 @@ namespace RedCliffMystery.Investigation
             {
                 view.AddChoice("제출 기록에 대한 해명을 듣는다", () => {
                     ShowOrderHan();
-                    const string denial = "“내가 넘긴 것은 맞소. 변경 문의도 보냈소. 답신 내용은 보관 기록에서 확인하시오.”";
+                    const string denial = "“내가 넘긴 것은 맞소. 그러나 내가 반납할 때까지는 답신이 오지 않았소.”";
                     view.body.text = denial;
                     RedCliffMystery.VarcoIdleMotion.Speak("한진", denial);
                 });
@@ -202,28 +202,6 @@ namespace RedCliffMystery.Investigation
             }
             else view.AddChoice("3 / 3 · 착오인지 고의인지 비교", ShowOrderReplyOrder);
             view.AddChoice("수첩으로", ShowOrderFollowUp);
-        }
-        public void ShowOrderReplyOrder()
-        {
-            var lines = new List<string>();
-            if (HasFollowUp(OrderFollowUpFact.Submitted)) lines.Add("[확인한 제출] 한진 / 철수 본문 완성물.");
-            if (HasOrder(OrderFact.Verified)) lines.Add("[승인 내용 대조] 승인 지시는 강 입구 유지.");
-            if (HasFollowUp(OrderFollowUpFact.Rejection)) lines.Add("[거절 회신] 한진의 철수 문의에 ‘강 입구 유지, 내용 보존 재작성’으로 답함.");
-            if (HasFollowUp(OrderFollowUpFact.Delivery)) lines.Add("[수령 기록] 한진의 답신 수령 → 철수 본문 반납.");
-            if (HasFollowUp(OrderFollowUpFact.DeliveryWitness)) lines.Add("[직접 전달 진술] 발급 담당이 답신을 한진에게 건넨 뒤 완성물을 받음.");
-            OrderModal("3 / 3 · 착오인가, 알고 제출했는가", string.Join("\n", lines));
-            view.SetFooterHint(FollowRouteHint());
-            if (!HasFollowUp(OrderFollowUpFact.Knowing))
-            {
-                bool ready = OrderState.CanOrderReply && HasOrder(OrderFact.Verified);
-                view.AddChoice(JudgeKnowingByReceipt, () => JudgeFollowUp(3, JudgeKnowingByReceipt, ready,
-                    () => FollowRecord(OrderFollowUpFact.Sequence | OrderFollowUpFact.Knowing, "회신 순서와 고의 판단", "", ShowOrderFollowUp), null, ShowOrderReplyOrder));
-                view.AddChoice(JudgeKnowingByDispatch, () => JudgeFollowUp(3, JudgeKnowingByDispatch, ready, null,
-                    "회신이 나간 때와 한진이 그것을 손에 쥔 때는 다르다. 한진에게 실제로 건네졌다는 표시가 어디에 있고, 그것이 반납보다 앞서는지 다시 보자.", ShowOrderReplyOrder));
-                view.AddChoice(JudgeMisreadReply, () => JudgeFollowUp(3, JudgeMisreadReply, ready, null,
-                    "회신을 처음부터 다시 읽자. 한진은 무엇을 물었고, 회신은 그 물음에 무엇이라 답했는가.", ShowOrderReplyOrder));
-            }
-            view.AddChoicePair("제출 자료와 비교", ShowOrderSubmission, "수첩으로", ShowOrderFollowUp);
         }
         public void ShowOrderJudgment() => ShowOrderReplyOrder();
         string FollowRouteHint()

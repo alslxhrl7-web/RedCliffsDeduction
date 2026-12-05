@@ -57,11 +57,25 @@ public static partial class OrderChapterChecks
             ("wrong intent inference leaves evidence", () => {
                 Click("확보한 자료 비교"); int before = S.OrderState.followUp;
                 Require(S.view.body.text.Contains("[수령 기록]") && S.view.body.text.Contains("[거절 회신]"), "Comparison split across screens");
-                Click(InvestigationSession.JudgeKnowingByDispatch); Require(S.OrderState.followUp == before, "Dispatch accepted as receipt");
-                S.ShowOrderReplyOrder(); Click(InvestigationSession.JudgeMisreadReply); Require(S.OrderState.followUp == before, "Misreading theory accepted");
+                ChooseReply(1, 1); Click(InvestigationSession.ReplyCheck); Require(S.OrderState.followUp == before, "Dispatch accepted as receipt");
+                ChooseReply(2, 2); Click(InvestigationSession.ReplyCheck); Require(S.OrderState.followUp == before, "Misreading theory accepted");
+            }),
+            ("reply draft save and hint keep facts unchanged", () => {
+                int facts=S.OrderState.followUp, cost=Capture().inquiryIds.Length;
+                ChooseReply(2,2); var snapshot=Capture();
+                string path=InvestigationSaveStore.ManualPath(2);
+                InvestigationSaveStore.Write(path,snapshot);
+                S.OrderState.replyOrder=1; Require(snapshot.order.replyOrder==2,"Draft snapshot alias");
+                Call("LoadInvestigation",(Action)(()=>{}),InvestigationSaveStore.Read(path));
+                Require(S.OrderState.replyOrder==2 && S.OrderState.replyEvidence==2 && S.OrderState.followUp==facts,"Draft load confirmed or lost reasoning");
+                S.ShowOrderReplyOrder(); Click("비교 도움말"); Click("비교로");
+                Require(S.OrderState.followUp==facts && Capture().inquiryIds.Length==cost,"Hint changed facts or cost");
+                var bad=S.OrderState.Copy(); bad.followUp &= ~(int)OrderFollowUpFact.Delivery; bool rejected=false;
+                try { bad.Validate(); } catch(InvalidDataException) { rejected=true; }
+                Require(rejected,"Draft accepted an unavailable source");
             }),
             ("third question records chronology and intent", () => {
-                S.ShowOrderReplyOrder(); Click(InvestigationSession.JudgeKnowingByReceipt);
+                ChooseReply(1, 2); Click(InvestigationSession.ReplyCheck);
                 Require(S.OrderState.HasFollowUp(OrderFollowUpFact.Knowing | OrderFollowUpFact.Sequence) && S.view.title.text == "제17호 후속 수사", "Third judgment needs extra confirmation");
                 ScreenCapture.CaptureScreenshot("Logs/OrderChapter/follow-up-journal.png");
             }),
@@ -107,7 +121,7 @@ public static partial class OrderChapterChecks
                 try {
                     S.OrderState.followUp &= ~(int)(OrderFollowUpFact.Knowing | OrderFollowUpFact.Sequence | OrderFollowUpFact.Reported);
                     S.ShowOrderReplyOrder(); RequireBodyFits();
-                    Require(Choices().Contains(InvestigationSession.JudgeKnowingByReceipt), "Missing active comparison");
+                    Require(Choices().Contains(InvestigationSession.ReplyCheck), "Missing active comparison");
                     ScreenCapture.CaptureScreenshot("Logs/OrderChapter/follow-up-comparison.png");
                 } finally { S.OrderState.followUp = saved; }
             })
@@ -119,7 +133,11 @@ public static partial class OrderChapterChecks
         Canvas.ForceUpdateCanvases();
         UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(S.view.modal.GetComponent<RectTransform>());
         Canvas.ForceUpdateCanvases();
-        Require(S.view.body.preferredHeight <= ((RectTransform)S.view.body.transform.parent).rect.height + 1, "Core summary requires scrolling");
+        var pair = S.view.modal.transform.Find("Panel/ReasoningEvidencePair");
+        if (pair != null && pair.gameObject.activeInHierarchy) {
+            foreach (var label in pair.GetComponentsInChildren<UnityEngine.UI.Text>())
+                Require(label.rectTransform.rect.height > 0 && label.preferredHeight <= label.rectTransform.rect.height + 1, "Evidence card clips: " + label.text);
+        } else Require(S.view.body.preferredHeight <= ((RectTransform)S.view.body.transform.parent).rect.height + 1, "Core summary requires scrolling");
     }
     static InvestigationTarget Target(InvestigationTarget.TargetKind kind) => UnityEngine.Object.FindObjectsByType<InvestigationTarget>(FindObjectsInactive.Include).Single(t => t.kind == kind);
     static void CheckFollowUpGuards()
@@ -134,11 +152,19 @@ public static partial class OrderChapterChecks
         bool rejected = false; try { corrupt.Validate(); } catch (InvalidDataException) { rejected = true; }
         Require(rejected, "Invalid follow-up save accepted");
     }
+    static void ChooseReply(int order, int evidence)
+    {
+        S.ShowOrderReplyOrder();
+        Click(order == 1 ? InvestigationSession.ReplyBefore : InvestigationSession.ReplyAfter);
+        Click("순서를 뒷받침할 자료 선택");
+        Click(evidence == 1 ? InvestigationSession.ReplyDispatch : evidence == 2 ? InvestigationSession.ReplyReceipt : InvestigationSession.ReplyWitnessChoice);
+        Click("이 자료를 연결하고 비교로");
+    }
     static void CheckFollowUpAlternate()
     {
         var preserved = Capture();
         try {
-            S.OrderState.followUp = 0;
+            S.OrderState.followUp = 0; S.OrderState.replyOrder = S.OrderState.replyEvidence = S.OrderState.replyHint = 0;
             foreach (var label in new[] { InvestigationSession.JudgeCourierChanged, InvestigationSession.JudgeBeforeCourier, InvestigationSession.JudgeAlwaysWithdraw }) {
                 S.ShowOrderSubmission(); Require(Choices().Contains(label), "Judgment option hidden before evidence: " + label);
                 Click(label); Require(S.OrderState.followUp == 0 && S.view.body.text.Contains("확정할 수 없다"), "Option reacts differently before evidence: " + label);
@@ -150,7 +176,7 @@ public static partial class OrderChapterChecks
             // A legacy save may contain the rejection without its delivery card.
             S.OrderState.TryRecordFollowUp(OrderFollowUpFact.Rejection);
             Require(!S.OrderState.CanOrderReply, "Dispatch alone proves receipt");
-            S.ShowOrderReplyWitness(); S.ShowOrderReplyOrder(); Click(InvestigationSession.JudgeKnowingByReceipt);
+            S.ShowOrderReplyWitness(); ChooseReply(1, 3); Click(InvestigationSession.ReplyCheck);
             Require(S.OrderState.HasFollowUp(OrderFollowUpFact.Knowing) && !S.OrderState.HasFollowUp(OrderFollowUpFact.Original) && !S.OrderState.HasFollowUp(OrderFollowUpFact.Intake) && !S.OrderState.HasFollowUp(OrderFollowUpFact.Delivery), "Alternate path used missing cards");
             S.OrderState.Validate();
         } finally { Call("LoadInvestigation", (Action)(() => {}), preserved); }

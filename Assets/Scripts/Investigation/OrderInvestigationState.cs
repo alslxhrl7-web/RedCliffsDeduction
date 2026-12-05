@@ -30,6 +30,17 @@ namespace RedCliffMystery.Investigation
         public int facts;
         // Missing in older version-2 saves: defaults to no follow-up progress.
         public int followUp;
+        // Optional draft fields: absent in old saves, never grant confirmed facts.
+        public int replyOrder, replyEvidence, replyHint;
+        public string ReplyDraftIssue {
+            get {
+                if (!CanOrderReply || !Has(OrderFact.Verified)) return "지금 확보한 자료만으로는 이 판단을 확정할 수 없다.";
+                if (replyOrder == 0 || replyEvidence == 0) return "사건의 순서와 이를 뒷받침할 자료를 함께 선택하자.";
+                if (replyEvidence == 1) return "발송 기록은 회신을 보낸 사실이다. 한진이 실제로 받은 때까지 입증하지는 않는다.";
+                if (replyOrder != 1) return "선택한 자료의 인계·접수 순서와 초안의 사건 순서가 맞지 않는다.";
+                return null;
+            }
+        }
         public bool HasFollowUp(OrderFollowUpFact value) => ((OrderFollowUpFact)followUp & value) == value;
         public bool CanLocateChange => Has(OrderFact.Recovered) &&
             (HasFollowUp(OrderFollowUpFact.Intake) || HasFollowUp(OrderFollowUpFact.Outgoing));
@@ -46,7 +57,7 @@ namespace RedCliffMystery.Investigation
             try { Validate(); return true; }
             catch (InvalidDataException) { followUp = previous; return false; }
         }
-        public OrderInvestigationState Copy() => new OrderInvestigationState { facts = facts, followUp = followUp };
+        public OrderInvestigationState Copy() => new OrderInvestigationState { facts = facts, followUp = followUp, replyOrder = replyOrder, replyEvidence = replyEvidence, replyHint = replyHint };
         public bool Has(OrderFact value) => ((OrderFact)facts & value) == value;
         public bool CanRecover => Has(OrderFact.Dispatch | OrderFact.StorageTrail)
             && (Has(OrderFact.NoMessenger | OrderFact.CourierClaim) || Has(OrderFact.Movement));
@@ -71,6 +82,11 @@ namespace RedCliffMystery.Investigation
         }
         public void Validate()
         {
+            if (replyOrder < 0 || replyOrder > 2 || replyEvidence < 0 || replyEvidence > 3 || replyHint < 0 || replyHint > 3
+                || replyEvidence == 1 && !HasFollowUp(OrderFollowUpFact.Rejection)
+                || replyEvidence == 2 && !HasFollowUp(OrderFollowUpFact.Delivery)
+                || replyEvidence == 3 && !HasFollowUp(OrderFollowUpFact.DeliveryWitness))
+                throw new InvalidDataException("답신 비교 초안에 확보하지 않은 자료가 있습니다.");
             if (followUp < 0 || followUp > 131071
                 || HasFollowUp(OrderFollowUpFact.BeforeCourier) && !CanLocateChange
                 || HasFollowUp(OrderFollowUpFact.Submitted) && !CanIdentifySubmission

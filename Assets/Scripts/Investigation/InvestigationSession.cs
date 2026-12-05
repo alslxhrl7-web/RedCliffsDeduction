@@ -71,7 +71,7 @@ namespace RedCliffMystery.Investigation
             view.SetPrologueLayout(true);
             view.SetPlayerIdentity("알현 대기", "조조군 지휘 천막");
             view.SetObjective("조조의 부름에 응하라");
-            SetModal("서막 · 조조군 지휘 천막", "조조", "서기 208년, 적벽대전 직전.\n\n지휘 천막에 들어서자 군략 탁자 앞에 선 조조가 당신을 바라본다.\n\n“가까이 오라. 그대의 이름은 무엇인가?”", "이름은 최대 16자 · 빈칸이면 ‘이름 없는 참모’");
+            SetModal("서막 · 조조군 지휘 천막", "조조", "서기 208년, 적벽대전 직전.\n\n지휘 천막에 들어서자 군략 탁자 앞에 선 조조가 당신을 바라본다.\n\n“가까이 오라. 그대의 이름은 무엇인가?”", "이름 입력 후 Enter · 최대 16자");
             enteringName = true;
             onEscape = null;
             view.AddNameEntry(BeginIntroduction);

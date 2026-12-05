@@ -261,7 +261,7 @@ namespace RedCliffMystery.Investigation
         {
             Report = new SubmittedReport { Conclusion = Redact(conclusion), Proofs = (proofs ?? Enumerable.Empty<string>()).Select(Redact).ToArray(), Decoy = decoy, Action = Redact(action), Ending = Redact(ending) };
             reportSubmittedAt = Now - start;
-            Log("report_submit", Report.Ending + " · 미끼 " + (decoy ? "포함" : "없음") + " · 조치: " + Report.Action);
+            Log("report_submit", Report.Ending + " · 배경 자료 " + (decoy ? "포함" : "없음") + " · 조치: " + Report.Action);
         }
 
         static void Add(Dictionary<string, double> map, string key, double value) => map[key] = (map.TryGetValue(key, out var v) ? v : 0) + Math.Max(0, value);
@@ -356,7 +356,7 @@ namespace RedCliffMystery.Investigation
                 sb.AppendLine($"- 제출 시각: {Seconds(reportSubmittedAt)}");
                 sb.AppendLine($"- 결론: {Report.Conclusion}");
                 sb.AppendLine($"- 제출 근거 ({Report.Proofs.Length}개): " + (Report.Proofs.Length == 0 ? "없음" : string.Join(", ", Report.Proofs)));
-                sb.AppendLine($"- 미끼 근거 포함: {(Report.Decoy ? "예" : "아니오")}");
+                sb.AppendLine($"- 배경 자료 포함: {(Report.Decoy ? "예" : "아니오")}");
                 sb.AppendLine($"- 시행 조치: {Report.Action}");
                 sb.AppendLine($"- 엔딩: {Report.Ending}");
             }

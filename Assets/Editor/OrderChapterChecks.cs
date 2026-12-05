@@ -45,7 +45,15 @@ public static partial class OrderChapterChecks
             ("title, name and new briefing", () => {
                 var title = UnityEngine.Object.FindAnyObjectByType<InvestigationTitleScreen>();
                 Require(title != null, "Start on title screen"); title.StartButton.onClick.Invoke();
-                S.BeginIntroduction("군령 검증");
+                var input = S.view.choices.GetComponentInChildren<UnityEngine.UI.InputField>();
+                Require(input != null && !S.view.choices.GetComponentsInChildren<UnityEngine.UI.Button>().Any(b=>b.gameObject.activeInHierarchy && b.name.Contains("이 이름으로")), "Name still needs start button");
+                input.text = "군령 검증";
+                input.onEndEdit.Invoke(input.text);
+                Require(S.PlayerName != "군령 검증", "Losing focus submitted name");
+                input.onSubmit.Invoke("   ");
+                Require(S.PlayerName != "군령 검증", "Blank input started game");
+                input.onSubmit.Invoke(input.text);
+                Require(S.PlayerName == "군령 검증", "Name completion did not start");
                 S.AdvanceDialogue(); S.AdvanceDialogue(); S.AdvanceDialogue();
                 Require(S.view.body.text.Contains("최종 보고"), "Wrong briefing");
                 Click("문서고로 향한다"); Require(S.OrderChapterActive, "Wrong story");
