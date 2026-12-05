@@ -1,0 +1,6 @@
+using UnityEngine;using UnityEditor;using System.IO;using System.Linq;using System.Collections.Generic;
+public static class SeolUVCompare20261029 {
+ [MenuItem("Tools/RedCliffs/Seolpyeong Face/Compare FBX UV")]
+ public static void Compare(){
+ var go=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Characters/SeolpyeongFace20261019/Seolpyeong_Face.fbx");var fs=go.GetComponentsInChildren<MeshFilter>(true).OrderBy(x=>x.name).ToArray();var f=fs.Single(x=>x.name=="Game_Face");var src=f.sharedMesh;var dst=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art/Characters/Parts20261018/Seolpyeong/Parts_Game.asset");var sub=dst.GetIndices(2);var srcidx=src.GetIndices(0);var su=src.uv;var du=dst.uv;var outp=new List<string>();outp.Add("source="+f.name+" srcVertices="+src.vertexCount+" dstVertices="+dst.vertexCount+" sourceIndices="+srcidx.Length+" targetIndices="+sub.Length);if(srcidx.Length!=sub.Length)throw new System.Exception("Index count mismatch");int wrong=0;float max=0;for(int i=0;i<srcidx.Length;i++){float d=(su[srcidx[i]]-du[sub[i]]).magnitude;if(d>1e-6f)wrong++;max=Mathf.Max(max,d);}outp.Add("same_triangle_corner_uv_mismatches="+wrong+" max="+max);File.WriteAllLines("LocalArchive/SeolpyeongFace20261019/SelectedFaceBakeTrial20261029/unity-uv-match.txt",outp);if(wrong>0)throw new System.Exception("Face UV mismatch"); }
+}
